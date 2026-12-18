@@ -1,0 +1,14 @@
+# Render 무료 호스팅용 설정 (Blueprint)
+services:
+  - type: web
+    name: festival-chat
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: ACCESS_TOKEN   # QR 링크에 들어가는 입장 코드 (영문/숫자 직접 입력)
+        sync: false
+      - key: ADMIN_KEY      # 관리자 페이지 비밀번호 (영문/숫자 직접 입력)
+        sync: false
