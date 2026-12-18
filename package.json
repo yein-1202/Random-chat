@@ -1,0 +1,17 @@
+{
+  "name": "festival-random-chat",
+  "version": "1.0.0",
+  "description": "학교 축제용 익명 랜덤채팅 (QR 접속, 학교 구성원 전용)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}
