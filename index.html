@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>축제 랜덤채팅</title>
+<style>
+  :root{
+    --bg:#12121a; --panel:#1c1c28; --line:#2b2b3b; --text:#f2f2f7; --sub:#9a9ab0;
+    --accent:#ff6b9d; --accent2:#7c5cff; --me:#7c5cff; --other:#2a2a3a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+  #app{height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:auto}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;
+    padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:17px;margin:0}
+  .online{font-size:12px;color:var(--sub)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc84;margin-right:6px}
+
+  .screen{flex:1;display:none;flex-direction:column;min-height:0}
+  .screen.on{display:flex}
+
+  /* 시작/대기 화면 */
+  .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:14px}
+  .emoji{font-size:64px}
+  .center h2{margin:0;font-size:24px}
+  .center p{margin:0;color:var(--sub);line-height:1.6;font-size:14px}
+  .rules{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;font-size:13px;color:var(--sub);line-height:1.7;width:100%}
+  .rules b{color:var(--text)}
+  .btn{border:0;border-radius:14px;padding:15px 22px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));width:100%}
+  .btn.ghost{background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:600;font-size:15px;padding:12px}
+  .spinner{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 채팅 화면 */
+  .bar{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center}
+  .bar .who{flex:1;font-size:14px;font-weight:600}
+  .bar .who small{display:block;color:var(--sub);font-weight:400;font-size:11px;height:14px}
+  .chip{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:8px 12px;font-size:13px;cursor:pointer}
+  .chip.warn{color:#ff7a7a}
+  #log{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+  .msg{max-width:78%;padding:10px 13px;border-radius:18px;line-height:1.45;font-size:15px;word-break:break-word;white-space:pre-wrap}
+  .msg.me{align-self:flex-end;background:var(--me);border-bottom-right-radius:5px}
+  .msg.other{align-self:flex-start;background:var(--other);border-bottom-left-radius:5px}
+  .sys{align-self:center;font-size:12px;color:var(--sub);background:var(--panel);padding:6px 12px;border-radius:999px;text-align:center}
+  form{display:flex;gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+  form input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:12px 16px;font-size:16px;outline:none}
+  form input:focus{border-color:var(--accent2)}
+  form button{border:0;border-radius:999px;padding:0 18px;font-weight:700;color:#fff;background:var(--accent2);font-size:15px}
+  form button:disabled,form input:disabled{opacity:.4}
+  .actions{display:flex;gap:8px;padding:0 12px 10px}
+  .actions .btn{padding:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🎪 축제 랜덤채팅</h1>
+    <span class="online"><span class="dot"></span><span id="online">-</span>명 접속 중</span>
+  </header>
+
+  <!-- 시작 -->
+  <section id="s-idle" class="screen on">
+    <div class="center">
+      <div class="emoji">💬</div>
+      <h2>우리 학교 누군가와<br>랜덤으로 대화해요</h2>
+      <p>내 닉네임: <b id="mynick">...</b></p>
+      <div class="rules">
+        <b>이것만은 지켜주세요</b><br>
+        • 서로 존중하며 대화해요 (욕설·비방 금지)<br>
+        • 이름, 학번, 연락처 등 개인정보는 말하지 않기<br>
+        • 대화 내용은 서버에 저장되지 않아요<br>
+        • 불쾌하면 <b>신고</b> 또는 <b>다음</b> 버튼을 눌러요
+      </div>
+      <button class="btn" id="start">대화 시작하기</button>
+    </div>
+  </section>
+
+  <!-- 대기 -->
+  <section id="s-wait" class="screen">
+    <div class="center">
+      <div class="spinner"></div>
+      <h2>상대를 찾는 중...</h2>
+      <p id="waitHint">잠시만 기다려 주세요. 사람이 적을 땐 시간이 걸릴 수 있어요.</p>
+      <button class="btn ghost" id="cancel">취소</button>
+    </div>
+  </section>
+
+  <!-- 채팅 -->
+  <section id="s-chat" class="screen">
+    <div class="bar">
+      <div class="who"><span id="partner">익명</span><small id="typing"></small></div>
+      <button class="chip warn" id="report">🚨 신고</button>
+      <button class="chip" id="next">다음 ▶</button>
+      <button class="chip" id="leave">나가기</button>
+    </div>
+    <div id="log"></div>
+    <form id="form" autocomplete="off">
+      <input id="input" maxlength="200" placeholder="메시지를 입력하세요" enterkeyhint="send">
+      <button id="send" type="submit">전송</button>
+    </form>
+  </section>
+
+  <!-- 제한 -->
+  <section id="s-block" class="screen">
+    <div class="center">
+      <div class="emoji" id="blockEmoji">⏸</div>
+      <h2 id="blockTitle"></h2>
+      <p id="blockDesc"></p>
+      <button class="btn ghost" id="retry">처음으로</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const screens = ['idle', 'wait', 'chat', 'block'];
+  const show = (name) => screens.forEach((s) => $('s-' + s).classList.toggle('on', s === name));
+
+  let ws, inChat = false, typingTimer, lastTypingSent = 0, retryDelay = 1000;
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+    ws.onopen = () => { retryDelay = 1000; };
+    ws.onclose = () => {
+      if (inChat) addSys('연결이 끊어졌어요. 다시 연결 중...');
+      inChat = false;
+      setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 1.5, 8000);
+    };
+    ws.onmessage = (e) => handle(JSON.parse(e.data));
+  }
+  const send = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+
+  function addMsg(text, who) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + who;
+    d.textContent = text;
+    $('log').appendChild(d);
+    scroll();
+  }
+  function addSys(text) {
+    const d = document.createElement('div');
+    d.className = 'sys';
+    d.textContent = text;
+    $('log').appendChild(d);
+    scroll();
+  }
+  const scroll = () => { const l = $('log'); l.scrollTop = l.scrollHeight; };
+
+  function setChatEnabled(on) {
+    $('input').disabled = !on;
+    $('send').disabled = !on;
+    if (on) $('input').focus();
+  }
+
+  function showBlock(emoji, title, desc) {
+    inChat = false;
+    $('blockEmoji').textContent = emoji;
+    $('blockTitle').textContent = title;
+    $('blockDesc').textContent = desc;
+    show('block');
+  }
+
+  function handle(m) {
+    switch (m.type) {
+      case 'hello':
+        $('mynick').textContent = m.nick;
+        break;
+      case 'online':
+        $('online').textContent = m.count;
+        break;
+      case 'idle':
+        inChat = false; show('idle');
+        break;
+      case 'waiting':
+        inChat = false; show('wait');
+        break;
+      case 'matched':
+        inChat = true;
+        $('log').innerHTML = '';
+        $('partner').textContent = m.nick;
+        $('typing').textContent = '';
+        addSys('🎉 연결됐어요! 먼저 인사해 보세요');
+        setChatEnabled(true);
+        show('chat');
+        break;
+      case 'msg':
+        $('typing').textContent = '';
+        addMsg(m.text, 'other');
+        if (navigator.vibrate) navigator.vibrate(20);
+        break;
+      case 'typing':
+        $('typing').textContent = '입력 중...';
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => ($('typing').textContent = ''), 1800);
+        break;
+      case 'partner_left':
+        inChat = false;
+        addSys('상대방이 나갔어요 👋');
+        $('typing').textContent = '';
+        setChatEnabled(false);
+        break;
+      case 'notice':
+        addSys(m.text);
+        break;
+      case 'paused':
+        showBlock('⏸', '잠시 쉬는 중이에요', '지금은 매칭이 일시 중단되었어요. 잠시 후 다시 시도해 주세요.');
+        break;
+      case 'banned':
+        showBlock('🚫', '이용이 제한되었어요', '여러 번 신고가 접수되어 잠시 이용할 수 없어요.');
+        break;
+    }
+  }
+
+  $('start').onclick = () => send({ type: 'find' });
+  $('cancel').onclick = () => send({ type: 'leave' });
+  $('next').onclick = () => send({ type: 'next' });
+  $('leave').onclick = () => send({ type: 'leave' });
+  $('retry').onclick = () => show('idle');
+  $('report').onclick = () => {
+    if (!inChat) return addSys('연결된 상대가 없어요.');
+    if (confirm('이 상대를 신고할까요? 신고 후 다음 상대로 넘어가요.')) send({ type: 'report' });
+  };
+
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    const text = $('input').value.trim();
+    if (!text || !inChat) return;
+    send({ type: 'msg', text });
+    addMsg(text, 'me');
+    $('input').value = '';
+    $('input').focus();
+  };
+  $('input').oninput = () => {
+    const now = Date.now();
+    if (inChat && now - lastTypingSent > 1200) { lastTypingSent = now; send({ type: 'typing' }); }
+  };
+
+  connect();
+})();
+</script>
+</body>
+</html>
